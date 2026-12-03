@@ -94,16 +94,6 @@ export default {
     const url = new URL(request.url);
     const host = url.host;
 
-    /* /__debug：临时诊断端点，只报告 Secret 是否存在（不泄露值），排查完删除 */
-    if (url.pathname === '/__debug') {
-      return new Response(JSON.stringify({
-        DH_USERNAME: !!env.DH_USERNAME,
-        DH_PASSWORD: !!env.DH_PASSWORD,
-        PROXY_TOKEN_KEY: !!env.PROXY_TOKEN_KEY,
-        PROXY_TOKEN_KEY_len: env.PROXY_TOKEN_KEY ? String(env.PROXY_TOKEN_KEY).length : 0
-      }), { headers: { 'Content-Type': 'application/json' } });
-    }
-
     /* /token：签发 proxy token，真实 Docker Hub token 不出 Worker */
     if (url.pathname === '/token') {
       const scope = url.searchParams.get('scope') || '';
