@@ -147,14 +147,30 @@ export default {
       headers.set('Authorization', 'Bearer ' + realToken);
       headers.set('Accept', request.headers.get('Accept') || '*/*');
 
+      // redirect:'manual' —— 关键：registry 对 blob 返回 307 指向 Docker CDN，
+      // 不跟随则由客户端直连 CDN 下载，避免大文件全部经 Worker 中转导致慢/超时。
       const resp = await fetch(upstream.toString(), {
         method: request.method,
         headers,
-        body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body
+        body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
+        redirect: 'manual'
       });
 
       const outHeaders = new Headers(resp.headers);
       outHeaders.delete('www-authenticate');
+
+      // 307/302 时把 Location 补成绝对 URL（相对路径场景），让客户端能正确直连
+      if ([301, 302, 307, 308].includes(resp.status)) {
+        const loc = outHeaders.get('Location');
+        if (loc) {
+          try {
+            outHeaders.set('Location', new URL(loc, upstream).toString());
+          } catch (e) {
+            // Location 已是绝对 URL，无需处理
+          }
+        }
+      }
+
       return new Response(resp.body, { status: resp.status, headers: outHeaders });
     }
 
